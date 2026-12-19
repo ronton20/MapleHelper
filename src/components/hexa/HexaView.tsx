@@ -15,7 +15,7 @@ import type { Character, HexaProfile, HexaNodeDef, HexaNodeType, HexaCheckpoint,
 import { Modal } from '../Sidebar'
 import { useBanks } from '../../api/bank'
 import { linkNodesToBank } from '../../lib/chart/bankMatch'
-import { SLOTS, SLOT_BY_KEY, nodeIcon, nodeName, nodesFromBank, coreName, type SkillBank } from '../../data/skillBank'
+import { SLOTS, SLOT_BY_KEY, nodeIcon, nodeName, nodesFromBank, coreName, syncNodesWithBank, type SkillBank } from '../../data/skillBank'
 import { HelpButton } from '../../tutorial/Tutorial'
 import { useTour } from '../../tutorial/store'
 
@@ -44,6 +44,14 @@ function HexaWithBanks({ character, profile, cls }: { character: Character; prof
     linkNodesToBank(profile.nodes, banks.cls, banks.common)
       .then(r => { if (r) return db.hexa.put({ ...profile, nodes: r.nodes, updatedAt: Date.now() }) })
       .finally(() => { linking.current = false })
+  }, [banks.loaded, banks.cls, banks.common, profile])
+  // keep saved builds in step with the bank: retired core names → current names, and add the 3rd HEXA skill when missing
+  useEffect(() => {
+    if (!banks.loaded || !banks.cls || linking.current || !profile.nodes.every(n => n.slot)) return
+    const r = syncNodesWithBank(profile.nodes, banks.cls, banks.common)
+    if (!r) return
+    const levels = { ...profile.levels }; for (const id of r.added) levels[id] = 0
+    db.hexa.put({ ...profile, nodes: r.nodes, levels, updatedAt: Date.now() })
   }, [banks.loaded, banks.cls, banks.common, profile])
   return <BankCtx.Provider value={{ cls: banks.cls, common: banks.common }}><HexaInner character={character} profile={profile} cls={cls} /></BankCtx.Provider>
 }

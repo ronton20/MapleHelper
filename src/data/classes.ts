@@ -17,10 +17,11 @@ const COMMON_NODES = (thirdName: string): HexaNodeDef[] => [
 ]
 
 /** Generic template (no skill bank yet); ids = skill-bank slot keys, so names/icons fill in from the bank */
-export const GENERIC_NAMES = new Set(['Origin skill', 'Ascent skill', 'Mastery 1', 'Mastery 2', 'Mastery 3', 'Mastery 4', 'Boost 1', 'Boost 2', 'Boost 3', 'Boost 4', 'Common Boost'])
+export const GENERIC_NAMES = new Set(['Origin skill', 'Ascent skill', 'Skill 3', 'Mastery 1', 'Mastery 2', 'Mastery 3', 'Mastery 4', 'Boost 1', 'Boost 2', 'Boost 3', 'Boost 4', 'Common Boost'])
 export const GENERIC_NODES: HexaNodeDef[] = [
   { id: 'o1', slot: 'o1', name: 'Origin skill', type: 'origin' },
   { id: 'a1', slot: 'a1', name: 'Ascent skill', type: 'ascent' },
+  { id: 'k1', slot: 'k1', name: 'Skill 3', type: 'skill3' },
   { id: 'm1', slot: 'm1', name: 'Mastery 1', type: 'mastery' },
   { id: 'm2', slot: 'm2', name: 'Mastery 2', type: 'mastery' },
   { id: 'm3', slot: 'm3', name: 'Mastery 3', type: 'mastery' },

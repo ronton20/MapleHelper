@@ -75,10 +75,47 @@ export function coreName(slot: string, cls?: SkillBank | null, common?: SkillBan
 }
 
 const PLACEHOLDER = /^(origin skill|ascent skill|skill 3|mastery [1-4]|boost [1-4]|common boost|new .* node)$/i
+/**
+ * Names a core used to have in the skill bank before it was renamed (e.g. a KMS name used before GMS released the
+ * skill). Nodes still carrying one follow the bank's current name, like placeholders do.
+ */
+const RETIRED_NAMES: Record<string, string[]> = {
+  k1: ['Thousand Slash'],   // Ren's 3rd HEXA skill before GMS v.273 named it "Rising Azure Dragon: Creation Asunder"
+}
+const isRetired = (slot: string, name: string) => (RETIRED_NAMES[slot] ?? []).some(r => r.toLowerCase() === name.trim().toLowerCase())
+/** true when a node's name should follow the bank (empty, a generic placeholder or a retired bank name) */
+const followsBank = (n: HexaNodeDef) => !!n.slot && (!n.name.trim() || PLACEHOLDER.test(n.name.trim()) || isRetired(n.slot, n.name))
+
 /** name shown for a node: the user's name, unless it is still a generic placeholder ("Mastery 2") → the bank's core name */
 export function nodeName(n: HexaNodeDef, cls?: SkillBank | null, common?: SkillBank | null): string {
-  if (n.slot && (!n.name.trim() || PLACEHOLDER.test(n.name.trim()))) return coreEntry(n.slot, cls, common)?.name ?? n.name
+  if (followsBank(n)) return coreEntry(n.slot!, cls, common)?.name ?? n.name
   return n.name
+}
+
+/**
+ * Bring a saved node list up to date with the class's skill bank:
+ * - nodes still named after a retired bank name get the bank's current name stored (placeholders keep following the bank)
+ * - when the bank has a 3rd HEXA skill (Skill 3) and the list has none, a Skill 3 node is added after the skill nodes
+ * Returns null when nothing changes; `added` lists the ids of new nodes (they start at level 0).
+ */
+export function syncNodesWithBank(nodes: HexaNodeDef[], cls?: SkillBank | null, common?: SkillBank | null): { nodes: HexaNodeDef[]; added: string[] } | null {
+  let changed = false
+  const out = nodes.map(n => {
+    if (!n.slot || !isRetired(n.slot, n.name)) return n
+    const name = coreEntry(n.slot, cls, common)?.name
+    if (!name || name === n.name) return n
+    changed = true
+    return { ...n, name }
+  })
+  const added: string[] = []
+  if (entriesOf('k1', cls, common).length && !out.some(n => n.slot === 'k1' || n.type === 'skill3')) {
+    const ids = new Set(out.map(n => n.id))
+    let id = 'k1'; for (let i = 2; ids.has(id); i++) id = `k1-${i}`
+    const node: HexaNodeDef = { id, slot: 'k1', name: coreName('k1', cls, common), type: 'skill3' }
+    let at = 0; out.forEach((n, i) => { if (n.type === 'origin' || n.type === 'ascent') at = i + 1 })
+    out.splice(at, 0, node); added.push(id); changed = true
+  }
+  return changed ? { nodes: out, added } : null
 }
 
 /** icon for a node: the bank's icon for its slot, else whatever the node carried before the bank existed */
@@ -89,7 +126,7 @@ export function nodeIcon(n: HexaNodeDef, cls?: SkillBank | null, common?: SkillB
 /** full node list for a class from its bank (cores that exist in the bank + Sol Janus/Hecate + HEXA Stats) */
 export function nodesFromBank(cls: SkillBank | null | undefined, common: SkillBank | null | undefined): HexaNodeDef[] {
   const has = new Set((cls?.entries ?? []).map(e => e.slot))
-  return SLOTS.filter(s => s.key !== 'stat' && (s.bank === 'common' || has.has(s.key) || (!cls && s.key !== 'k1')))
+  return SLOTS.filter(s => s.key !== 'stat' && (s.bank === 'common' || has.has(s.key) || !cls))
     .map(s => ({ id: s.key, slot: s.key, name: coreName(s.key, cls, common), type: s.type, ...(s.unlockFrags ? { unlockFrags: s.unlockFrags, unlockErda: s.unlockErda } : {}) }))
 }
 
